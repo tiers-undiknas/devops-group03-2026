@@ -1,3 +1,5 @@
 node_modules/
 .env
 coverage/
+Hasil Video/
+*.mp4
