@@ -334,3 +334,18 @@ Router `/api/v1/diagnostics` dirancang khusus untuk menguji alert rule Prometheu
 | `POST` | `/api/v1/diagnostics/cpu-stress`  | Pemicu lonjakan CPU                                      |
 | `POST` | `/api/v1/diagnostics/memory-leak` | Pemicu kebocoran memori heap V8                          |
 | `POST` | `/api/v1/diagnostics/crash`       | Pemicu crash proses seketika                             |
+
+<!-- ========================================== -->
+<!-- MILESTONE 1: CONTAINER REGISTRY & SEMVER (MODUL 3) -->
+<!-- ========================================== -->
+
+## 9. Milestone 1: Container Registry & SemVer Tagging
+
+Bagian ini mendokumentasikan hasil Praktikum Modul 3 (Pertemuan Ke-7) yang berfokus pada integrasi CI/CD dengan Container Registry (GHCR & Docker Hub), penerapan *Dynamic Semantic Versioning* (SemVer), dan verifikasi penarikan *image*.
+
+### 9.1. Konfigurasi Izin & Secrets (SC-01)
+Karena repositori berada di bawah Organisasi, pengaturan *Workflow permissions* di tingkat repositori dikunci oleh Admin (Dosen). Namun, kelompok kami berhasil mengatasinya dengan mendeklarasikan izin secara eksplisit di dalam file `.github/workflows/ci.yml`:
+```yaml
+permissions:
+  contents: read
+  packages: write
