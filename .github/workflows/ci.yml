@@ -22,45 +22,22 @@ jobs:
       run:
         working-directory: ./backend
     steps:
-      - name: Checkout Repository Code
-        uses: actions/checkout@v4
-      - name: Setup Node.js 20 with npm Cache
-        uses: actions/setup-node@v4
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
         with:
           node-version: '20'
           cache: 'npm'
           cache-dependency-path: backend/package-lock.json
-      - name: Install Backend Dependencies
-        run: npm ci
-      - name: Run ESLint
-        run: npx eslint src tests
-      - name: Execute Vitest with Coverage
-        run: npx vitest run --coverage
-      - name: Enforce Code Coverage Quality Gate (>= 70%)
-        id: coverage-gate
+      - run: npm ci
+      - run: npx eslint src tests
+      - run: npx vitest run --coverage
+      - name: Enforce Code Coverage Quality Gate
         run: |
           node -e "
             const fs = require('fs');
-            const summary = JSON.parse(fs.readFileSync('./coverage/coverage-summary.json', 'utf8'));
-            const pct = Number(summary.total.statements.pct);
-            fs.appendFileSync(process.env.GITHUB_OUTPUT, 'coverage_pct=' + pct + '\n');
-            if (pct < 70.0) {
-              console.error('[QUALITY GATE FAILED]');
-              process.exit(1);
-            }
+            const s = JSON.parse(fs.readFileSync('./coverage/coverage-summary.json', 'utf8'));
+            if (s.total.statements.pct < 70.0) process.exit(1);
           "
-      - name: Update Dynamic Coverage Badge on Main Branch
-        if: github.ref == 'refs/heads/main' && success()
-        uses: schneegans/dynamic-badges-action@v1.7.0
-        with:
-          auth: ${{ secrets.GIST_SECRET }}
-          gistID: 2dfd81f568b70295f63e616a934a5b36
-          filename: coverage.json
-          label: Code Coverage
-          message: ${{ steps.coverage-gate.outputs.coverage_pct }}%
-          minColorRange: 70
-          maxColorRange: 90
-          valColorRange: ${{ steps.coverage-gate.outputs.coverage_pct }}
 
   # ============================================================
   # JOB 2: FRONTEND QUALITY GATE
@@ -72,57 +49,54 @@ jobs:
       run:
         working-directory: ./frontend
     steps:
-      - name: Checkout Repository Code
-        uses: actions/checkout@v4
-      - name: Setup Node.js 20 with npm Cache
-        uses: actions/setup-node@v4
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
         with:
           node-version: '20'
           cache: 'npm'
           cache-dependency-path: frontend/package-lock.json
-      - name: Install Frontend Dependencies
-        run: npm ci
-      - name: Execute Frontend Vitest
-        run: npx vitest run
-      - name: Build Vite Production Assets
-        run: npm run build
+      - run: npm ci
+      - run: npx vitest run
+      - run: npm run build
 
   # ============================================================
-  # JOB 3: BUILD & PUSH (GHCR + DOCKER HUB)
+  # JOB 3: BUILD & PUSH OCI IMAGES (DANIEL & YOSUA)
   # ============================================================
   build-and-push-registry:
-    name: Build & Push OCI Images to Registries
+    name: Build & Push Images to GHCR & Docker Hub
     runs-on: ubuntu-latest
     needs: [backend-ci, frontend-ci]
     if: github.event_name != 'pull_request'
     
     steps:
-      - name: Checkout Repository Code
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
 
       # --- LOGIN KE DUA REGISTRY ---
-      - name: Authenticate to GitHub Container Registry
+      - name: Login to GHCR
         uses: docker/login-action@v3
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Authenticate to Docker Hub
+      - name: Login to Docker Hub
         uses: docker/login-action@v3
         with:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
 
-      # --- BAGIAN BACKEND ---
+      # --- BAGIAN BACKEND (TUGAS DANIEL) ---
       - name: Extract Metadata (Tags) for Backend
         id: meta-backend
         uses: docker/metadata-action@v5
         with:
-          # Mendaftarkan 2 image tujuan (GHCR dan Docker Hub)
           images: |
             ghcr.io/${{ github.repository }}/ope-backend
             ${{ secrets.DOCKERHUB_USERNAME }}/ope-backend
+          tags: |
+            type=semver,pattern={{version}}
+            type=semver,pattern={{major}}.{{minor}}
+            type=raw,value=latest
 
       - name: Build and Push Backend Image
         uses: docker/build-push-action@v6
@@ -134,15 +108,18 @@ jobs:
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
-      # --- BAGIAN FRONTEND ---
+      # --- BAGIAN FRONTEND (TUGAS YOSUA) ---
       - name: Extract Metadata (Tags) for Frontend
         id: meta-frontend
         uses: docker/metadata-action@v5
         with:
-          # Mendaftarkan 2 image tujuan (GHCR dan Docker Hub)
           images: |
             ghcr.io/${{ github.repository }}/ope-frontend
             ${{ secrets.DOCKERHUB_USERNAME }}/ope-frontend
+          tags: |
+            type=semver,pattern={{version}}
+            type=semver,pattern={{major}}.{{minor}}
+            type=raw,value=latest
 
       - name: Build and Push Frontend Image
         uses: docker/build-push-action@v6
