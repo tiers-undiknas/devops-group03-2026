@@ -19,7 +19,7 @@ services:
 
   api:
     # MENGGUNAKAN IMAGE DARI REGISTRY
-    image: akmal2/ope-backend:v1.0.2
+    image: akmal2/ope-backend:1.0.2
     ports:
       - "3000:3000"
     environment:
@@ -33,7 +33,9 @@ services:
       - app-network
 
   worker:
-    image: akmal2/ope-backend:v1.0.2
+    image: akmal2/ope-backend:1.0.2
+    ports:
+      - "3001:3000"
     command: ["node", "src/worker.js"]
     environment:
       - NODE_ENV=production
@@ -46,7 +48,7 @@ services:
       - app-network
 
   frontend:
-    image: akmal2/ope-frontend:v1.0.2
+    image: akmal2/ope-frontend:1.0.2
     ports:
       - "8080:80"
     depends_on:
