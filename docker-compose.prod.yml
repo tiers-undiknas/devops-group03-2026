@@ -1,0 +1,62 @@
+name: devops-prod
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: devops_user
+      POSTGRES_PASSWORD: devops_pass
+      POSTGRES_DB: order_processing
+    volumes:
+      - pgdata_prod:/var/lib/postgresql/data
+    networks:
+      - app-network
+
+  redis:
+    image: redis:7-alpine
+    networks:
+      - app-network
+
+  api:
+    # MENGGUNAKAN IMAGE DARI REGISTRY
+    image: akmal2/ope-backend:v1.0.2
+    ports:
+      - "3000:3000"
+    environment:
+      - NODE_ENV=production
+      - DATABASE_URL=postgresql://devops_user:devops_pass@postgres:5432/order_processing
+      - REDIS_URL=redis://redis:6379
+    depends_on:
+      - postgres
+      - redis
+    networks:
+      - app-network
+
+  worker:
+    image: akmal2/ope-backend:v1.0.2
+    command: ["node", "src/worker.js"]
+    environment:
+      - NODE_ENV=production
+      - DATABASE_URL=postgresql://devops_user:devops_pass@postgres:5432/order_processing
+      - REDIS_URL=redis://redis:6379
+    depends_on:
+      - postgres
+      - redis
+    networks:
+      - app-network
+
+  frontend:
+    image: akmal2/ope-frontend:v1.0.2
+    ports:
+      - "8080:80"
+    depends_on:
+      - api
+    networks:
+      - app-network
+
+volumes:
+  pgdata_prod:
+
+networks:
+  app-network:
+    driver: bridge
