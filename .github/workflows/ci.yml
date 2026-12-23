@@ -28,6 +28,19 @@ jobs:
           node-version: '20'
           cache: 'npm'
           cache-dependency-path: backend/package-lock.json
+
+      - name: Install Backend Dependencies (Clean Install)
+        run: npm ci
+
+      - name: Run ESLint Static Code Analysis
+        run: npx eslint src tests
+
+      - name: Execute Vitest Unit & Integration Tests with Coverage
+        run: npx vitest run --coverage
+
+      # --- TUGAS YOSUA: QUALITY GATE ---
+      - name: Enforce Code Coverage Quality Gate (Threshold >= 70%)
+        id: coverage-gate
       - run: npm ci
       - run: npx eslint src tests
       - run: npx vitest run --coverage
@@ -38,6 +51,20 @@ jobs:
             const s = JSON.parse(fs.readFileSync('./coverage/coverage-summary.json', 'utf8'));
             if (s.total.statements.pct < 70.0) process.exit(1);
           "
+
+      # --- TUGAS YOSUA: DYNAMIC BADGE ---
+      - name: Update Dynamic Coverage Badge on Main Branch
+        if: github.ref == 'refs/heads/main' && success()
+        uses: schneegans/dynamic-badges-action@v1.7.0
+        with:
+          auth: ${{ secrets.GIST_SECRET }}
+          gistID: 2dfd81f568b70295f63e616a934a5b36  # <-- GIST ID DIMASUKKAN DI SINI
+          filename: coverage.json
+          label: Code Coverage
+          message: ${{ steps.coverage-gate.outputs.coverage_pct }}%
+          minColorRange: 70
+          maxColorRange: 90
+          valColorRange: ${{ steps.coverage-gate.outputs.coverage_pct }}
 
   # ============================================================
   # JOB 2: FRONTEND QUALITY GATE
